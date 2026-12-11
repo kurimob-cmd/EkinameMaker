@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Ekiname Maker — your family as a Japanese station sign</title>
 <meta property="og:title" content="Ekiname Maker — your family as a Japanese station sign">
-<meta property="og:description" content="You are the station, your parent is the previous stop, your child is the next. Names become kanji on a JR-style station sign. Free, no sign-up.">
+<meta property="og:description" content="Your family as a train line: two parent stations merge into you, then branch out to your children. Names become kanji on a JR-style station sign. Free, no sign-up.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kurimob-cmd.github.io/EkinameMaker/">
 <meta name="twitter:card" content="summary">
-<meta name="description" content="You are the station, your parent is the previous stop, your child is the next. Names become kanji on a JR-style station sign. Free, no sign-up.">
+<meta name="description" content="Your family as a train line: two parent stations merge into you, then branch out to your children. Names become kanji on a JR-style station sign. Free, no sign-up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Kaisei+Tokumin:wght@700&display=swap" rel="stylesheet">
@@ -40,7 +40,7 @@ footer a{color:#5a7a3b}
 </head>
 <body>
 <h1>🚉 EKINAME MAKER</h1>
-<div class="sub">You are the station. Your parent is the previous stop, your child is the next.</div>
+<div class="sub">Your family is a train line — parents merge into you, children branch out.</div>
 <div class="panel">
   <canvas id="cv" width="1200" height="630"></canvas>
   <div id="meaning"></div>
@@ -49,12 +49,16 @@ footer a{color:#5a7a3b}
     <input type="text" id="you" placeholder="Your name (e.g. Emma)" maxlength="16" autocomplete="off">
   </div>
   <div class="row">
-    <label for="parent">PARENT — previous station (optional)</label>
-    <input type="text" id="parent" placeholder="Parent's name (optional)" maxlength="16" autocomplete="off">
+    <label for="parent1">PARENTS — merging stations (optional)</label>
+    <input type="text" id="parent1" placeholder="Parent 1 (optional)" maxlength="16" autocomplete="off">
+    <input type="text" id="parent2" placeholder="Parent 2 (optional)" maxlength="16" autocomplete="off">
   </div>
   <div class="row">
-    <label for="child">CHILD — next station (optional)</label>
-    <input type="text" id="child" placeholder="Child's name (optional)" maxlength="16" autocomplete="off">
+    <label>CHILDREN — branching stations (optional, up to 4)</label>
+  </div>
+  <div id="children"></div>
+  <div class="row">
+    <button class="seg" id="addChildBtn">＋ ADD CHILD</button>
   </div>
   <div class="row">
     <span style="font-size:12px;color:#6a7263">If blank:</span>
@@ -201,7 +205,7 @@ function nameToKanji(name){
   });
 }
 
-/* ---- station sign ---- */
+/* ---- station sign: family line (parents merge, children branch) ---- */
 const LINES=[
  {name:"Yamanote Line",jp:"山手線",color:"#80C241",code:"JY"},
  {name:"Chūō Line",jp:"中央線",color:"#F15A22",code:"JC"},
@@ -218,7 +222,7 @@ const NICE=[
  ["泉","Izumi","spring"],["島","Shima","island"],["雪","Yuki","snow"],["凪","Nagi","calm sea"],
 ];
 let lineIdx=0, mode="auto", seed=1;
-let state={you:"Emma",parent:"",child:""};
+let state={you:"Emma",parents:["James","Mary"],children:["Lily","Noah"]};
 function rng(s){ let x=s||1; return ()=>{ x=(x*1103515245+12345)&0x7fffffff; return x/0x7fffffff; }; }
 function station(name,autoIndex){
   const v=(name||"").trim();
@@ -231,6 +235,18 @@ function station(name,autoIndex){
   const w=NICE[Math.floor(R()*NICE.length)];
   return {kanji:w[0],romaji:w[1],parts:[{kanji:w[0],meaning:w[2]}],auto:true};
 }
+function family(){
+  return {
+    you:station(state.you,0),
+    parents:state.parents.map((n,i)=>station(n,1+i)).filter(Boolean),
+    children:state.children.map((n,i)=>station(n,10+i)).filter(Boolean),
+  };
+}
+function signHeight(){
+  const f=family();
+  const rows=Math.max(f.parents.length,f.children.length,1);
+  return 630+Math.max(0,rows-2)*170;
+}
 function hashNum(s){ let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))>>>0; return h; }
 const FONT='"Kaisei Tokumin","Hiragino Mincho ProN","Yu Mincho",serif';
 const BRUSH='"Yuji Syuku","Kaisei Tokumin","Hiragino Mincho ProN",serif';
@@ -239,15 +255,50 @@ function fitFont(ctx,text,maxW,start,weight,family){
   while(s>20){ ctx.font=`${weight} ${s}px ${family}`; if(ctx.measureText(text).width<=maxW) break; s-=6; }
   return s;
 }
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function arrow(ctx,x1,y1,x2,y2,color,u){
+  const mx=(x1+x2)/2;
+  ctx.strokeStyle=color; ctx.lineWidth=11*u; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(x1,y1);
+  ctx.bezierCurveTo(mx,y1,mx,y2,x2,y2); ctx.stroke();
+  // arrowhead (tangent at end is roughly horizontal)
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(x2+16*u,y2);
+  ctx.lineTo(x2-14*u,y2-17*u);
+  ctx.lineTo(x2-14*u,y2+17*u);
+  ctx.closePath(); ctx.fill();
+}
+function stationCard(ctx,st,x,cy,w,h,label,line,u){
+  const y=cy-h/2;
+  ctx.fillStyle="#ffffff";
+  ctx.strokeStyle="#222"; ctx.lineWidth=4*u;
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,16*u); ctx.fill(); ctx.stroke();
+  // color bar on top
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,16*u); ctx.clip();
+  ctx.fillStyle=line.color; ctx.fillRect(x,y,w,20*u);
+  ctx.restore();
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillStyle="#8a927e";
+  ctx.font=`bold ${21*u}px Georgia,serif`;
+  ctx.fillText(label,x+w/2,y+42*u);
+  ctx.fillStyle="#111";
+  const ks=fitFont(ctx,st.kanji,w-36*u,54*u,"bold",BRUSH);
+  ctx.font=`bold ${ks}px ${BRUSH}`;
+  ctx.fillText(st.kanji,x+w/2,cy+16*u);
+  ctx.fillStyle="#555";
+  ctx.font=`${27*u}px Georgia,serif`;
+  ctx.fillText(cap(st.romaji),x+w/2,y+h-26*u);
+}
 function drawSign(ctx,W,H){
   const line=LINES[lineIdx];
-  const you=station(state.you,0), prev=station(state.parent,1), next=station(state.child,2);
-  const u=W/1200; // unit scale (design width 1200)
-  // board
+  const f=family();
+  const u=W/1200;
   ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
   ctx.strokeStyle="#222"; ctx.lineWidth=6*u; ctx.strokeRect(10*u,10*u,W-20*u,H-20*u);
   ctx.textAlign="center"; ctx.textBaseline="middle";
-  // line name top-left, station number badge top-right
+  // header: line name + station number badge
   ctx.fillStyle="#333"; ctx.textAlign="left";
   ctx.font=`bold ${34*u}px ${FONT}`;
   ctx.fillText(`${line.jp}　${line.name}`,44*u,58*u);
@@ -260,37 +311,45 @@ function drawSign(ctx,W,H){
   ctx.fillText(line.code,bx+bw/2,by+bh*0.32);
   ctx.font=`bold ${46*u}px Georgia,serif`;
   ctx.fillText(num,bx+bw/2,by+bh*0.72);
-  // main station kanji
+  // layout
+  const bandY=H-118*u, bandH=84*u;
+  const mainTop=170*u, mainBottom=bandY-28*u, mainH=mainBottom-mainTop;
+  const centerY=(mainTop+mainBottom)/2;
+  const rows=Math.max(f.parents.length,f.children.length,1);
+  const cardH=148*u, cardW=298*u;
+  const spread=(n,i)=> n===1?centerY:mainTop+(i+0.5)*(mainH/n);
+  const parentX=48*u, childX=W-48*u-cardW;
+  // arrows first (under cards/center)
+  f.parents.forEach((st,i)=>{
+    arrow(ctx,parentX+cardW+6*u,spread(f.parents.length,i),428*u,centerY,line.color,u);
+  });
+  f.children.forEach((st,i)=>{
+    arrow(ctx,772*u,centerY,childX-22*u,spread(f.children.length,i),line.color,u);
+  });
+  // parent / child cards
+  f.parents.forEach((st,i)=>stationCard(ctx,st,parentX,spread(f.parents.length,i),cardW,cardH,"PARENT",line,u));
+  f.children.forEach((st,i)=>stationCard(ctx,st,childX,spread(f.children.length,i),cardW,cardH,"CHILD",line,u));
+  // center station
+  ctx.fillStyle="#8a927e";
+  ctx.font=`bold ${23*u}px Georgia,serif`;
+  ctx.fillText("● YOU",W/2,centerY-150*u);
   ctx.fillStyle="#111";
-  const ks=fitFont(ctx,you.kanji,W*0.72,230*u,"bold",BRUSH);
+  const ks=fitFont(ctx,f.you.kanji,330*u,168*u,"bold",BRUSH);
   ctx.font=`bold ${ks}px ${BRUSH}`;
-  ctx.fillText(you.kanji,W/2,H*0.40);
-  // romaji
-  ctx.font=`${52*u}px Georgia,serif`;
+  ctx.fillText(f.you.kanji,W/2,centerY-28*u);
+  ctx.font=`${46*u}px Georgia,serif`;
   ctx.fillStyle="#333";
-  const roma=you.romaji.charAt(0).toUpperCase()+you.romaji.slice(1);
-  ctx.fillText(roma.split("").join(" "),W/2,H*0.40+ks*0.62+44*u);
-  // color band with prev / next
-  const bandY=H-150*u, bandH=104*u;
+  ctx.fillText(cap(f.you.romaji).split("").join(" "),W/2,centerY+72*u);
+  // bottom color band
   ctx.fillStyle=line.color; ctx.fillRect(10*u,bandY,W-20*u,bandH);
   ctx.fillStyle="#fff";
-  function side(st,left){
-    if(!st) return;
-    const cx=left?W*0.17:W*0.83;
-    const arrow=left?"◀":"▶";
-    const s=fitFont(ctx,st.kanji,W*0.24,64*u,"bold",BRUSH);
-    ctx.font=`bold ${s}px ${BRUSH}`;
-    ctx.fillText((left?arrow+" ":"")+st.kanji+(left?"":" "+arrow),cx,bandY+bandH*0.36);
-    ctx.font=`${30*u}px Georgia,serif`;
-    const r=st.romaji.charAt(0).toUpperCase()+st.romaji.slice(1);
-    ctx.fillText(r,cx,bandY+bandH*0.76);
-  }
-  side(prev,true); side(next,false);
-  // center marker on band
-  ctx.beginPath(); ctx.arc(W/2,bandY+bandH/2,26*u,0,7);
+  ctx.font=`bold ${30*u}px Georgia,serif`;
+  if(f.parents.length){ ctx.textAlign="left"; ctx.fillText("◀ PARENTS",52*u,bandY+bandH/2); }
+  if(f.children.length){ ctx.textAlign="right"; ctx.fillText("CHILDREN ▶",W-52*u,bandY+bandH/2); }
+  ctx.beginPath(); ctx.arc(W/2,bandY+bandH/2,24*u,0,7);
   ctx.fillStyle="#fff"; ctx.fill();
   ctx.lineWidth=7*u; ctx.strokeStyle="#222"; ctx.stroke();
-  return {you,prev,next};
+  return f;
 }
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
 function meaningLine(label,st){
@@ -299,27 +358,56 @@ function meaningLine(label,st){
   return `${label}: ${m}${st.auto?" (auto)":""}`;
 }
 function draw(){
-  const r=drawSign(ctx,1200,630);
-  document.getElementById("meaning").innerHTML=
-    [meaningLine("◀ Previous",r.prev),meaningLine("● This station",r.you),meaningLine("Next ▶",r.next)]
-    .filter(Boolean).join("<br>");
+  const H=signHeight();
+  if(cv.height!==H) cv.height=H;
+  const f=drawSign(ctx,1200,H);
+  const lines=[];
+  f.parents.forEach((st,i)=>lines.push(meaningLine(`◀ Parent ${i+1}`,st)));
+  lines.push(meaningLine("● You",f.you));
+  f.children.forEach((st,i)=>lines.push(meaningLine(`Child ${i+1} ▶`,st)));
+  document.getElementById("meaning").innerHTML=lines.filter(Boolean).join("<br>");
   document.getElementById("shareUrl").value=shareURL();
   document.querySelectorAll(".swatch").forEach((el,i)=>el.classList.toggle("sel",i===lineIdx));
   document.getElementById("modeAuto").classList.toggle("sel",mode==="auto");
   document.getElementById("modeNone").classList.toggle("sel",mode==="none");
+  document.getElementById("addChildBtn").disabled=state.children.length>=4;
 }
 function shareURL(){
-  const h=[state.you,state.parent,state.child,lineIdx,mode,seed]
-    .map(v=>encodeURIComponent(v)).join("/");
+  const kids=state.children.map(encodeURIComponent).join(",");
+  const h=["v2",state.you,state.parents[0]||"",state.parents[1]||"",kids,lineIdx,mode,seed]
+    .map((v,i)=>i===4?v:encodeURIComponent(v)).join("/");
   return location.origin+location.pathname+"#"+h;
 }
 function readInputs(){
   state.you=document.getElementById("you").value.trim()||"Emma";
-  state.parent=document.getElementById("parent").value.trim();
-  state.child=document.getElementById("child").value.trim();
+  state.parents=[document.getElementById("parent1").value.trim(),
+                 document.getElementById("parent2").value.trim()];
+  state.children=[...document.querySelectorAll(".childInput")].map(el=>el.value.trim());
 }
+function buildChildInputs(){
+  const box=document.getElementById("children");
+  box.innerHTML="";
+  state.children.forEach((name,i)=>{
+    const row=document.createElement("div"); row.className="row";
+    const input=document.createElement("input");
+    input.type="text"; input.className="childInput"; input.value=name;
+    input.placeholder=`Child ${i+1}'s name (optional)`;
+    input.maxLength=16; input.autocomplete="off";
+    input.setAttribute("aria-label",`Child ${i+1} name`);
+    input.addEventListener("input",()=>{ readInputs(); draw(); });
+    const del=document.createElement("button");
+    del.className="seg"; del.textContent="✕"; del.title="Remove child";
+    del.onclick=()=>{ readInputs(); state.children.splice(i,1); buildChildInputs(); draw(); };
+    row.appendChild(input); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+document.getElementById("addChildBtn").onclick=()=>{
+  readInputs();
+  if(state.children.length<4){ state.children.push(""); buildChildInputs(); draw(); }
+};
 document.getElementById("makeBtn").onclick=()=>{ readInputs(); draw(); };
-["you","parent","child"].forEach(id=>{
+["you","parent1","parent2"].forEach(id=>{
   document.getElementById(id).addEventListener("input",()=>{ readInputs(); draw(); });
   document.getElementById(id).addEventListener("keydown",e=>{ if(e.key==="Enter"){ readInputs(); draw(); } });
 });
@@ -351,17 +439,19 @@ document.getElementById("wallBtn").onclick=()=>{
   const g=x.createLinearGradient(0,0,0,1920);
   g.addColorStop(0,line.color); g.addColorStop(1,"#1c2733");
   x.fillStyle=g; x.fillRect(0,0,1080,1920);
-  const sign=document.createElement("canvas"); sign.width=1200; sign.height=630;
-  drawSign(sign.getContext("2d"),1200,630);
+  const H=signHeight();
+  const sign=document.createElement("canvas"); sign.width=1200; sign.height=H;
+  drawSign(sign.getContext("2d"),1200,H);
+  const sw=1000, sh=sw*H/1200, sy=(1920-sh)/2;
   x.save();
   x.shadowColor="rgba(0,0,0,.35)"; x.shadowBlur=40; x.shadowOffsetY=16;
-  x.drawImage(sign,40,560,1000,525);
+  x.drawImage(sign,40,sy,sw,sh);
   x.restore();
   x.fillStyle="#ffffff"; x.textAlign="center";
   x.font=`bold 54px ${BRUSH}`;
-  x.fillText("駅名標メーカー",540,420);
+  x.fillText("駅名標メーカー",540,sy-90);
   x.font="34px Georgia,serif";
-  x.fillText("Ekiname Maker",540,1240);
+  x.fillText("Ekiname Maker",540,sy+sh+80);
   download(c,"ekiname-wallpaper-"+state.you.toLowerCase()+".png");
 };
 document.getElementById("shareBtn").onclick=async()=>{
@@ -372,26 +462,39 @@ document.getElementById("shareBtn").onclick=async()=>{
 };
 document.getElementById("xBtn").onclick=()=>{
   readInputs(); draw();
-  const you=station(state.you,0);
-  const text=`I am station ${you.kanji} (${you.romaji}). My parent is the previous stop, my child is the next. 🚉`;
+  const f=family();
+  const text=`My family is a train line: my parents merge into station ${f.you.kanji} (${f.you.romaji}), then branch out to my children. 🚉`;
   window.open("https://twitter.com/intent/tweet?text="+encodeURIComponent(text)+"&url="+encodeURIComponent(shareURL()),"_blank");
 };
-/* init from hash */
+/* init from hash (v2, with v1 fallback) */
 if(location.hash.length>1){
   try{
-    const p=location.hash.slice(1).split("/").map(decodeURIComponent);
-    if(p[0]) state.you=p[0];
-    state.parent=p[1]||""; state.child=p[2]||"";
-    lineIdx=Math.min(LINES.length-1,Math.max(0,+p[3]||0));
-    mode=p[4]==="none"?"none":"auto";
-    seed=+p[5]||1;
+    const raw=location.hash.slice(1).split("/");
+    if(raw[0]==="v2"){
+      const p=raw.map(decodeURIComponent);
+      if(p[1]) state.you=p[1];
+      state.parents=[p[2]||"",p[3]||""];
+      state.children=raw[4]?raw[4].split(",").map(decodeURIComponent).slice(0,4):[];
+      lineIdx=Math.min(LINES.length-1,Math.max(0,+p[5]||0));
+      mode=p[6]==="none"?"none":"auto";
+      seed=+p[7]||1;
+    }else{
+      const p=raw.map(decodeURIComponent);
+      if(p[0]) state.you=p[0];
+      state.parents=[p[1]||"",""];
+      state.children=p[2]?[p[2]]:[];
+      lineIdx=Math.min(LINES.length-1,Math.max(0,+p[3]||0));
+      mode=p[4]==="none"?"none":"auto";
+      seed=+p[5]||1;
+    }
   }catch(e){}
 }else{
   seed=Math.floor(Math.random()*999999)+1;
 }
 document.getElementById("you").value=state.you;
-document.getElementById("parent").value=state.parent;
-document.getElementById("child").value=state.child;
+document.getElementById("parent1").value=state.parents[0]||"";
+document.getElementById("parent2").value=state.parents[1]||"";
+buildChildInputs();
 draw();
 if(document.fonts&&document.fonts.load){
   Promise.all([document.fonts.load('100px "Yuji Syuku"'),document.fonts.load('700 100px "Kaisei Tokumin"')]).then(draw).catch(()=>{});

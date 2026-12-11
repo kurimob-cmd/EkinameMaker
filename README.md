@@ -2,9 +2,9 @@
 
 **https://kurimob-cmd.github.io/EkinameMaker/**
 
-You are the station. Your parent is the previous stop, your child is the next.
+Your family is a train line — two parent stations merge into you, then branch out to your children.
 
-Type three names and get a JR-style Japanese station sign: your name in ateji kanji (Emma → 恵真, grace + truth) in the center, your parent's name as the previous station on the left, your child's name as the next station on the right. Parent and child are optional — leave them blank and a nice word (hope, future, dream…) fills in, or switch them off entirely.
+Enter your family and get a JR-style Japanese station sign drawn as a route map: your two parents' stations on the left merge with arrows into you in the center (Emma → 恵真, grace + truth), then branch out to each child on the right (up to 4 children). Parents and children are optional — leave them blank and a nice word (hope, future, dream…) fills in, or switch them off entirely.
 
 ## Features
 
@@ -12,7 +12,7 @@ Type three names and get a JR-style Japanese station sign: your name in ateji ka
 - 6 line colors: Yamanote green, Chūō orange, Keihin-Tōhoku blue, Sōbu yellow, Marunouchi red, Ginza orange
 - Station-number badge (JY-01 style) derived from your name
 - Dice reroll for line color and auto words
-- PNG download (1200×630) and phone wallpaper (1080×1920)
+- PNG download (1200×630, taller with more children) and phone wallpaper (1080×1920)
 - Share URL — the whole sign lives in the link itself
 - Single HTML file, runs 100% in your browser, no sign-up
 
