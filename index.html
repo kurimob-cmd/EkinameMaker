@@ -282,14 +282,14 @@ function stationCard(ctx,st,x,cy,w,h,label,line,u){
   ctx.textAlign="center"; ctx.textBaseline="middle";
   ctx.fillStyle="#8a927e";
   ctx.font=`bold ${21*u}px Georgia,serif`;
-  ctx.fillText(label,x+w/2,y+42*u);
+  ctx.fillText(label,x+w/2,y+38*u);
   ctx.fillStyle="#111";
-  const ks=fitFont(ctx,st.kanji,w-36*u,54*u,"bold",BRUSH);
+  const ks=fitFont(ctx,st.kanji,w-36*u,46*u,"bold",BRUSH);
   ctx.font=`bold ${ks}px ${BRUSH}`;
-  ctx.fillText(st.kanji,x+w/2,cy+16*u);
+  ctx.fillText(st.kanji,x+w/2,cy+9*u);
   ctx.fillStyle="#555";
-  ctx.font=`${27*u}px Georgia,serif`;
-  ctx.fillText(cap(st.romaji),x+w/2,y+h-26*u);
+  ctx.font=`${26*u}px Georgia,serif`;
+  ctx.fillText(cap(st.romaji),x+w/2,y+h-23*u);
 }
 function drawSign(ctx,W,H){
   const line=LINES[lineIdx];
@@ -332,14 +332,14 @@ function drawSign(ctx,W,H){
   // center station
   ctx.fillStyle="#8a927e";
   ctx.font=`bold ${23*u}px Georgia,serif`;
-  ctx.fillText("● YOU",W/2,centerY-150*u);
+  ctx.fillText("● YOU",W/2,centerY-160*u);
   ctx.fillStyle="#111";
-  const ks=fitFont(ctx,f.you.kanji,330*u,168*u,"bold",BRUSH);
+  const ks=fitFont(ctx,f.you.kanji,330*u,148*u,"bold",BRUSH);
   ctx.font=`bold ${ks}px ${BRUSH}`;
-  ctx.fillText(f.you.kanji,W/2,centerY-28*u);
-  ctx.font=`${46*u}px Georgia,serif`;
+  ctx.fillText(f.you.kanji,W/2,centerY-44*u);
+  ctx.font=`${44*u}px Georgia,serif`;
   ctx.fillStyle="#333";
-  ctx.fillText(cap(f.you.romaji).split("").join(" "),W/2,centerY+72*u);
+  ctx.fillText(cap(f.you.romaji).split("").join(" "),W/2,centerY+80*u);
   // bottom color band
   ctx.fillStyle=line.color; ctx.fillRect(10*u,bandY,W-20*u,bandH);
   ctx.fillStyle="#fff";
